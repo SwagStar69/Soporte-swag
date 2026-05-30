@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Gestión de Activos - Soporte swag</title>
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="container">
+
+  <div id="viewList">
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="🔍 Buscar Activo">
+      <a class="btn-green" id="btnNew" href="/crear-activo.html" style="margin-left:auto;text-decoration:none;display:inline-block">Agregar un Activo</a>
+    </div>
+    <table>
+      <thead><tr><th>ID</th><th>Nombre</th><th>Tipo</th><th>Marca</th><th>Modelo</th><th>Estado</th><th></th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <div id="viewForm" class="form-panel" style="display:none">
+    <h2 id="formTitle">Nuevo Activo</h2>
+    <form id="activoForm">
+      <input type="hidden" id="f_id">
+      <div class="form-grid">
+        <div class="field"><label>Nombre del Activo</label><input id="f_nombre" required></div>
+        <div class="field"><label>Tipo de Activo</label><input id="f_tipo" required placeholder="Laptop, Impresora..."></div>
+        <div class="field"><label>Marca</label><input id="f_marca"></div>
+        <div class="field"><label>Modelo</label><input id="f_modelo"></div>
+        <div class="field"><label>Estado</label>
+          <select id="f_estado">
+            <option>Disponible</option><option>Asignado</option>
+            <option>Mantenimiento</option><option>Dado de baja</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn-ghost" id="btnCancel" style="margin-right:12px">Cancelar</button>
+        <button class="btn-blue" type="submit">Guardar</button>
+      </div>
+    </form>
+  </div>
+
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+let user, activos = [];
+function show(id){ ['viewList','viewForm'].forEach(v=>document.getElementById(v).style.display=(v===id?'block':'none')); }
+
+async function refresh() {
+  activos = await API.get('/api/activos');
+  render();
+}
+function render(filter=''){
+  const f = filter.toLowerCase();
+  document.getElementById('tbody').innerHTML = activos
+    .filter(a => !f || (a.nombre||'').toLowerCase().includes(f) || (a.tipo||'').toLowerCase().includes(f))
+    .map(a => `
+      <tr>
+        <td>#${a.id}</td><td>${a.nombre}</td><td>${a.tipo}</td>
+        <td>${a.marca||'-'}</td><td>${a.modelo||'-'}</td><td>${a.estado}</td>
+        <td>
+          ${user.rol==='ADMINISTRADOR' ? `
+            <a class="btn-ghost" href="/crear-activo.html?id=${a.id}" style="text-decoration:none">Editar</a>
+            <button class="btn-danger" data-del="${a.id}">Eliminar</button>` : ''}
+        </td>
+      </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:#888">Sin activos</td></tr>';
+}
+
+function fillForm(a){
+  f_id.value = a?.id || '';
+  f_nombre.value = a?.nombre || '';
+  f_tipo.value = a?.tipo || '';
+  f_marca.value = a?.marca || '';
+  f_modelo.value = a?.modelo || '';
+  f_estado.value = a?.estado || 'Disponible';
+  document.getElementById('formTitle').textContent = a ? 'Editar Activo' : 'Nuevo Activo';
+}
+
+document.addEventListener('click', async (e)=>{
+  const ed = e.target.dataset.edit, dl = e.target.dataset.del;
+  if (ed) { fillForm(activos.find(x=>x.id==ed)); show('viewForm'); }
+  if (dl && confirm('¿Eliminar activo?')) { await API.del('/api/activos/'+dl); refresh(); }
+});
+
+(async ()=>{
+  user = await loadShell('activos.html');
+  if (user.rol === 'CLIENTE') { document.querySelector('.container').innerHTML = '<p>No autorizado.</p>'; return; }
+  document.getElementById('search').addEventListener('input', e=>render(e.target.value));
+  const btnNew = document.getElementById('btnNew');
+  if (user.rol !== 'ADMINISTRADOR') btnNew.style.display = 'none';
+  btnNew.onclick = ()=>{ fillForm(null); show('viewForm'); };
+  document.getElementById('btnCancel').onclick = ()=> show('viewList');
+
+  document.getElementById('activoForm').addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const body = { nombre:f_nombre.value, tipo:f_tipo.value, marca:f_marca.value, modelo:f_modelo.value, estado:f_estado.value };
+    if (f_id.value) await API.put('/api/activos/'+f_id.value, body);
+    else            await API.post('/api/activos', body);
+    await refresh(); show('viewList');
+  });
+
+  await refresh();
+})();
+</script>
+</body>
+</html>

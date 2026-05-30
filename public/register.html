@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Soporte swag - Registro</title>
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="auth-wrap">
+  <h1>Soporte swag</h1>
+  <form class="auth-card" id="regForm">
+    <label>Nombre completo</label>
+    <input id="nombre" required>
+
+    <label>Usuario</label>
+    <input id="usuario" required>
+
+    <label>Email</label>
+    <input id="email" type="email" required>
+
+    <label>Contraseña</label>
+    <input id="password" type="password" required minlength="4">
+
+    <div class="msg" id="msg"></div>
+    <button class="btn-primary" type="submit">Crear cuenta</button>
+
+    <div class="auth-links">
+      <a href="/login.html">← Volver al inicio</a>
+    </div>
+  </form>
+</div>
+<script src="/js/api.js"></script>
+<script>
+document.getElementById('regForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  msg.className = 'msg'; msg.textContent = '';
+  try {
+    await API.post('/api/auth/register', {
+      nombre: nombre.value.trim(),
+      usuario: usuario.value.trim(),
+      email: email.value.trim(),
+      password: password.value
+    });
+    msg.className = 'msg ok';
+    msg.textContent = 'Cuenta creada. Redirigiendo a login...';
+    setTimeout(()=> location.href='/login.html', 1200);
+  } catch (err) { msg.className='msg error'; msg.textContent = err.message; }
+});
+</script>
+</body>
+</html>

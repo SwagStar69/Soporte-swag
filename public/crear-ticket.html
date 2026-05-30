@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Crear Ticket - Soporte swag</title>
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="container">
+  <div class="form-panel">
+    <h2>Crear Nuevo Ticket</h2>
+    <form id="ticketForm">
+      <div class="form-grid">
+        <div class="field"><label>Título</label><input id="f_titulo" required></div>
+        <div class="field"><label>Activo Relacionado</label>
+          <select id="f_activo"><option value="">(ninguno)</option></select>
+        </div>
+        <div class="field"><label>Descripción</label><textarea id="f_descripcion"></textarea></div>
+        <div class="field"><label>Prioridad</label>
+          <select id="f_prioridad"><option>Baja</option><option selected>Media</option><option>Alta</option></select>
+        </div>
+        <div class="field"><label>Nombre</label><input id="f_nombre" readonly></div>
+        <div class="field"><label>ID</label><input id="f_id" readonly value="auto"></div>
+      </div>
+      <div class="form-actions">
+        <a href="/tickets.html" class="btn-ghost" style="margin-right:12px;text-decoration:none">Cancelar</a>
+        <button class="btn-blue" type="submit">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script src="/js/api.js"></script>
+<script>
+(async ()=>{
+  const user = await loadShell('tickets.html');
+  document.getElementById('f_nombre').value = user.nombre;
+  try {
+    if (user.rol !== 'CLIENTE') {
+      const activos = await API.get('/api/activos');
+      f_activo.innerHTML = '<option value="">(ninguno)</option>' +
+        activos.map(a=>`<option value="${a.id}">${a.nombre}</option>`).join('');
+    }
+  } catch {}
+  document.getElementById('ticketForm').addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    try {
+      await API.post('/api/tickets', {
+        titulo:f_titulo.value, descripcion:f_descripcion.value,
+        prioridad:f_prioridad.value, activo_id:f_activo.value || null
+      });
+      location.href = '/tickets.html';
+    } catch(err){ alert(err.message); }
+  });
+})();
+</script>
+</body>
+</html>

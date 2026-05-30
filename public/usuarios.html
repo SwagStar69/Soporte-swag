@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Usuarios - Soporte swag</title>
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="container">
+  <div class="toolbar">
+    <input type="search" id="search" placeholder="🔍 Buscar Usuario">
+    <button class="btn-green" id="btnNew" style="margin-left:auto">Agregar Usuario</button>
+  </div>
+  <table class="users-table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Nombre</th>
+        <th>Usuario</th>
+        <th>Email</th>
+        <th>Rol</th>
+        <th style="text-align:right">Acciones</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+  <div id="formWrap" class="form-panel" style="display:none;margin-top:20px">
+    <h2>Nuevo Usuario</h2>
+    <form id="userForm">
+      <div class="form-grid">
+        <div class="field"><label>Nombre completo</label><input id="f_nombre" required></div>
+        <div class="field"><label>Usuario</label><input id="f_usuario" required></div>
+        <div class="field"><label>Email</label><input id="f_email" type="email" required></div>
+        <div class="field"><label>Contraseña</label><input id="f_password" type="password" required minlength="4"></div>
+        <div class="field"><label>Rol</label>
+          <select id="f_rol">
+            <option value="1">Administrador</option>
+            <option value="2">Técnico</option>
+            <option value="3" selected>Cliente</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn-ghost" id="btnCancel" style="margin-right:12px">Cancelar</button>
+        <button class="btn-blue" type="submit">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+let user, usuarios = [];
+
+const ROLES = {
+  1: { label: 'Administrador', key: 'ADMINISTRADOR', cls: 'rol-admin' },
+  2: { label: 'Técnico',       key: 'TECNICO',       cls: 'rol-tecnico' },
+  3: { label: 'Cliente',       key: 'CLIENTE',       cls: 'rol-cliente' }
+};
+
+const ROL_BY_NAME = {
+  ADMINISTRADOR: 1,
+  TECNICO: 2,
+  CLIENTE: 3
+};
+
+function rolIdFromUser(u) {
+  const id = Number(u.rol_id);
+  if (id >= 1 && id <= 3) return id;
+  return ROL_BY_NAME[(u.rol || '').toUpperCase()] || 3;
+}
+
+function rolClass(rolId) {
+  return ROLES[rolIdFromUser({ rol_id: rolId })]?.cls || 'rol-cliente';
+}
+
+function rolSelect(u, isSelf) {
+  const rolId = rolIdFromUser(u);
+  if (isSelf) {
+    const info = ROLES[rolId];
+    return `<span class="rol-fixed ${info.cls}">${info.label}</span>`;
+  }
+  const cls = rolClass(rolId);
+  const options = Object.entries(ROLES).map(([id, r]) =>
+    `<option value="${id}" ${rolId === Number(id) ? 'selected' : ''}>${r.label}</option>`
+  ).join('');
+  return `<select class="rol-select ${cls}" data-rol="${u.id}" data-prev="${rolId}" aria-label="Cambiar rol de ${u.nombre}">${options}</select>`;
+}
+
+async function refresh() {
+  usuarios = await API.get('/api/usuarios');
+  usuarios.forEach(u => { u.rol_id = rolIdFromUser(u); });
+  render();
+}
+
+function render(f = '') {
+  const k = f.toLowerCase();
+  const tbody = document.getElementById('tbody');
+  const list = usuarios.filter(u =>
+    !k || u.nombre.toLowerCase().includes(k) ||
+    u.usuario.toLowerCase().includes(k) ||
+    u.email.toLowerCase().includes(k)
+  );
+
+  tbody.innerHTML = list.map(u => {
+    const isSelf = u.id === window.__user.id;
+    const actions = isSelf ? '' : `<button class="btn-danger btn-sm" data-del="${u.id}">Eliminar</button>`;
+    return `<tr>
+      <td>#${u.id}</td>
+      <td><b>${u.nombre}</b></td>
+      <td>${u.usuario}</td>
+      <td>${u.email}</td>
+      <td>${rolSelect(u, isSelf)}</td>
+      <td class="actions-cell"><div class="actions-wrap">${actions || '<span style="color:#aaa;font-size:.85rem">—</span>'}</div></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" style="text-align:center;color:#888;padding:24px">Sin usuarios</td></tr>';
+}
+
+function updateSelectStyle(sel) {
+  sel.classList.remove('rol-admin', 'rol-tecnico', 'rol-cliente');
+  sel.classList.add(rolClass(Number(sel.value)));
+}
+
+document.addEventListener('change', async (e) => {
+  const sel = e.target.closest('[data-rol]');
+  if (!sel) return;
+
+  const id = sel.dataset.rol;
+  const rol_id = Number(sel.value);
+  const prev = Number(sel.dataset.prev);
+
+  try {
+    await API.put('/api/usuarios/' + id, { rol_id });
+    const u = usuarios.find(x => String(x.id) === String(id));
+    if (u) {
+      u.rol_id = rol_id;
+      u.rol = ROLES[rol_id].key;
+    }
+    sel.dataset.prev = rol_id;
+    updateSelectStyle(sel);
+    sel.classList.add('saved');
+    setTimeout(() => sel.classList.remove('saved'), 1200);
+  } catch (err) {
+    alert(err.message);
+    sel.value = prev;
+    updateSelectStyle(sel);
+  }
+});
+
+document.addEventListener('click', async (e) => {
+  const d = e.target.dataset.del;
+  if (d && confirm('¿Eliminar usuario?')) {
+    try {
+      await API.del('/api/usuarios/' + d);
+      refresh();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+});
+
+(async () => {
+  user = await loadShell('usuarios.html');
+  if (user.rol !== 'ADMINISTRADOR') {
+    document.querySelector('.container').innerHTML = '<p>No autorizado.</p>';
+    return;
+  }
+  document.getElementById('search').addEventListener('input', e => render(e.target.value));
+  document.getElementById('btnNew').onclick = () => { document.getElementById('formWrap').style.display = 'block'; };
+  document.getElementById('btnCancel').onclick = () => { document.getElementById('formWrap').style.display = 'none'; };
+  document.getElementById('userForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await API.post('/api/usuarios', {
+        nombre: f_nombre.value,
+        usuario: f_usuario.value,
+        email: f_email.value,
+        password: f_password.value,
+        rol_id: Number(f_rol.value)
+      });
+      document.getElementById('userForm').reset();
+      document.getElementById('formWrap').style.display = 'none';
+      refresh();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+  await refresh();
+})();
+</script>
+</body>
+</html>

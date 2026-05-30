@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Reportes - Soporte swag</title>
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="container">
+  <h2 style="margin-bottom:16px">Reportes</h2>
+
+  <div class="stats" id="kpis"></div>
+
+  <div class="row-2" style="margin-top:20px">
+    <div class="panel">
+      <h3>Tickets por Estado</h3>
+      <table id="tEstado" style="margin-top:10px">
+        <thead><tr><th>Estado</th><th>Total</th></tr></thead><tbody></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <h3>Tickets por Prioridad</h3>
+      <table id="tPrio" style="margin-top:10px">
+        <thead><tr><th>Prioridad</th><th>Total</th></tr></thead><tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+(async ()=>{
+  const user = await loadShell('reportes.html');
+  if (user.rol !== 'ADMINISTRADOR') { document.querySelector('.container').innerHTML='<p>No autorizado.</p>'; return; }
+  const r = await API.get('/api/reportes');
+  const totalTickets = r.porEstado.reduce((s,x)=>s+x.total,0);
+  document.getElementById('kpis').innerHTML = `
+    <div class="stat blue"><span class="num">${totalTickets}</span>Tickets</div>
+    <div class="stat green"><span class="num">${r.totalActivos}</span>Activos</div>
+    <div class="stat yellow"><span class="num">${r.totalUsuarios}</span>Usuarios</div>
+    <div class="stat red"><span class="num">${r.porEstado.find(x=>x.estado==='Cancelado')?.total||0}</span>Cancelados</div>`;
+  document.querySelector('#tEstado tbody').innerHTML =
+    r.porEstado.map(x=>`<tr><td>${badgeFor(x.estado)}</td><td>${x.total}</td></tr>`).join('') || '<tr><td colspan=2>Sin datos</td></tr>';
+  document.querySelector('#tPrio tbody').innerHTML =
+    r.porPrioridad.map(x=>`<tr><td>${x.prioridad}</td><td>${x.total}</td></tr>`).join('') || '<tr><td colspan=2>Sin datos</td></tr>';
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Crear Activo - Soporte swag</title>
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="container">
+  <div class="form-panel">
+    <h2 id="title">Nuevo Activo</h2>
+    <form id="activoForm">
+      <input type="hidden" id="f_id">
+      <div class="form-grid">
+        <div class="field"><label>Nombre del Activo</label><input id="f_nombre" required></div>
+        <div class="field"><label>Tipo de Activo</label><input id="f_tipo" required></div>
+        <div class="field"><label>Marca</label><input id="f_marca"></div>
+        <div class="field"><label>Modelo</label><input id="f_modelo"></div>
+        <div class="field"><label>Estado</label>
+          <select id="f_estado">
+            <option>Disponible</option><option>Asignado</option>
+            <option>Mantenimiento</option><option>Dado de baja</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-actions">
+        <a href="/activos.html" class="btn-ghost" style="margin-right:12px;text-decoration:none">Cancelar</a>
+        <button class="btn-blue" type="submit">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script src="/js/api.js"></script>
+<script>
+(async ()=>{
+  const user = await loadShell('activos.html');
+  if (user.rol !== 'ADMINISTRADOR'){ document.querySelector('.container').innerHTML='<p>No autorizado.</p>'; return; }
+  // Si viene ?id=, carga para editar
+  const id = new URLSearchParams(location.search).get('id');
+  if (id){
+    const list = await API.get('/api/activos');
+    const a = list.find(x=>x.id==id);
+    if (a){
+      document.getElementById('title').textContent = 'Editar Activo';
+      f_id.value=a.id; f_nombre.value=a.nombre; f_tipo.value=a.tipo;
+      f_marca.value=a.marca||''; f_modelo.value=a.modelo||''; f_estado.value=a.estado;
+    }
+  }
+  document.getElementById('activoForm').addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const body = { nombre:f_nombre.value, tipo:f_tipo.value, marca:f_marca.value, modelo:f_modelo.value, estado:f_estado.value };
+    try {
+      if (f_id.value) await API.put('/api/activos/'+f_id.value, body);
+      else            await API.post('/api/activos', body);
+      location.href = '/activos.html';
+    } catch(err){ alert(err.message); }
+  });
+})();
+</script>
+</body>
+</html>

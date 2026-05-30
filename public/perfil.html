@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Perfil - Soporte swag</title>
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="container">
+  <h2 style="margin-bottom:16px">Mi Perfil</h2>
+  <div class="profile" id="card"></div>
+</div>
+<script src="/js/api.js"></script>
+<script>
+(async ()=>{
+  const user = await loadShell('perfil.html');
+  const inicial = (user.nombre || user.usuario || '?').charAt(0).toUpperCase();
+  document.getElementById('card').innerHTML = `
+    <div class="avatar">${inicial}</div>
+    <p><b>Nombre:</b> ${user.nombre}</p>
+    <p><b>Correo:</b> ${user.email}</p>
+    <div class="password-section">
+      <h4 style="margin:18px 0 12px;border-bottom:2px solid #ccc;padding-bottom:6px">Cambiar contraseña</h4>
+      <form id="pwdForm">
+        <div class="field" style="margin-bottom:14px">
+          <label>Contraseña actual</label>
+          <input id="pwdActual" type="password" required minlength="4" autocomplete="current-password">
+        </div>
+        <div class="field" style="margin-bottom:14px">
+          <label>Nueva contraseña</label>
+          <input id="pwdNueva" type="password" required minlength="4" autocomplete="new-password">
+        </div>
+        <p class="msg" id="pwdMsg"></p>
+        <button type="submit" class="btn-blue" style="padding:10px 22px">Actualizar contraseña</button>
+      </form>
+    </div>`;
+
+  document.getElementById('pwdForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('pwdMsg');
+    msg.textContent = '';
+    msg.className = 'msg';
+    try {
+      await API.post('/api/auth/cambiar-password', {
+        actual: pwdActual.value,
+        nueva: pwdNueva.value
+      });
+      msg.textContent = 'Contraseña actualizada correctamente.';
+      msg.className = 'msg ok';
+      pwdActual.value = '';
+      pwdNueva.value = '';
+    } catch (err) {
+      msg.textContent = err.message || 'Error al cambiar la contraseña';
+      msg.className = 'msg error';
+    }
+  });
+})();
+</script>
+</body>
+</html>

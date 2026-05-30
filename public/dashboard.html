@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard - Soporte swag</title>
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="container">
+  <div class="welcome">🙂 <span>Bienvenido de nuevo<span id="userName"></span>!</span></div>
+
+  <div id="btnCrearWrap" style="display:none;margin-bottom:20px">
+    <a href="/crear-ticket.html" class="btn-blue btn-create">+ Crear Ticket</a>
+  </div>
+
+  <div class="stats">
+    <div class="stat blue"  ><span class="num" id="sTotal">0</span><span id="lblTotal">Tickets Totales</span></div>
+    <div class="stat green" ><span class="num" id="sStat2">0</span><span id="lblStat2">Aprobados</span></div>
+    <div class="stat yellow"><span class="num" id="sProc">0</span><span id="lblProc">En Proceso</span></div>
+    <div class="stat red"   ><span class="num" id="sStat4">0</span><span id="lblStat4">Cancelados</span></div>
+  </div>
+
+  <div class="row-2">
+    <div class="panel">
+      <h3>Estadistica de Tickets</h3>
+      <canvas id="chart" width="600" height="220" style="background:#fff;border-radius:6px;width:100%;max-width:100%"></canvas>
+    </div>
+    <div class="panel">
+      <h3>Ultimos Tickets</h3>
+      <ul class="ultimos" id="ultimos"></ul>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+function drawChart(vals, labels) {
+  const c = document.getElementById('chart');
+  const ctx = c.getContext('2d');
+  const max = Math.max(1, ...vals);
+  const W = c.width, H = c.height, pad = 30;
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1;
+  for (let i=0;i<=4;i++){ const y = pad + (H-pad*2)*i/4; ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(W-pad,y); ctx.stroke(); }
+  ctx.strokeStyle = '#2c5db5'; ctx.lineWidth = 2; ctx.beginPath();
+  vals.forEach((v,i)=>{
+    const x = pad + (W-pad*2)*i/(vals.length-1);
+    const y = H-pad - (H-pad*2)*(v/max);
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+  ctx.fillStyle = '#2c5db5'; ctx.font = '11px sans-serif';
+  vals.forEach((v,i)=>{
+    const x = pad + (W-pad*2)*i/(vals.length-1);
+    const y = H-pad - (H-pad*2)*(v/max);
+    ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#555'; ctx.fillText(labels[i], x-14, H-10);
+    ctx.fillStyle = '#2c5db5';
+  });
+}
+
+function renderUltimos(list, isClient) {
+  const ul = document.getElementById('ultimos');
+  if (!list.length) {
+    ul.innerHTML = `<li style="color:#888">${isClient ? 'No tienes tickets registrados.' : 'Sin tickets aún'}</li>`;
+    return;
+  }
+  if (isClient) {
+    ul.innerHTML = list.map(t => `
+      <li class="ticket-row">
+        <span class="ticket-num">#${t.id}</span>
+        <span class="name">${t.titulo || 'Sin título'}</span>
+        ${badgeFor(t.estado)}
+        <span class="ticket-fecha">${fmtDate(t.creado_en)}</span>
+      </li>`).join('');
+  } else {
+    ul.innerHTML = list.map(t => `
+      <li>🎫 <span class="name">${t.titulo || t.cliente_nombre || 'Ticket #'+t.id}</span>${badgeFor(t.estado)}</li>
+    `).join('');
+  }
+}
+
+(async () => {
+  const user = await loadShell('dashboard.html');
+  const isClient = user.rol === 'CLIENTE';
+  document.getElementById('userName').textContent = ', ' + user.nombre;
+
+  if (isClient) {
+    document.getElementById('btnCrearWrap').style.display = 'block';
+    document.getElementById('lblStat2').textContent = 'Pendientes';
+    document.getElementById('lblStat4').textContent = 'Resueltos';
+  }
+
+  const d = await API.get('/api/reportes/dashboard');
+  document.getElementById('sTotal').textContent = d.total;
+
+  if (isClient) {
+    document.getElementById('sStat2').textContent = d.pendientes;
+    document.getElementById('sProc').textContent  = d.enProceso;
+    document.getElementById('sStat4').textContent = d.aprobados;
+    renderUltimos(d.ultimos, true);
+    drawChart(
+      [d.total, d.pendientes, d.enProceso, d.aprobados, d.total],
+      ['Total','Pend.','Proc.','Res.','Total']
+    );
+  } else {
+    document.getElementById('sStat2').textContent = d.aprobados;
+    document.getElementById('sProc').textContent  = d.enProceso;
+    document.getElementById('sStat4').textContent = d.cancelados;
+    renderUltimos(d.ultimos, false);
+    drawChart(
+      [d.total, d.aprobados, d.enProceso, d.cancelados, d.total],
+      ['Total','Aprob.','Proc.','Canc.','Total']
+    );
+  }
+})();
+</script>
+</body>
+</html>
